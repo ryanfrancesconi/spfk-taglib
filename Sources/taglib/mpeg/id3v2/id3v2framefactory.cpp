@@ -31,6 +31,7 @@
 #include "tutils.h"
 #include "tdebug.h"
 #include "tzlib.h"
+#include "id3v2frameutils.h"
 #include "id3v2synchdata.h"
 #include "id3v1genres.h"
 #include "frames/attachedpictureframe.h"
@@ -210,6 +211,12 @@ std::pair<Frame::Header *, bool> FrameFactory::prepareFrameHeader(
 Frame *FrameFactory::createFrame(const ByteVector &origData,
                                  const Header *tagHeader) const
 {
+  FrameParseScope parseScope(origData.size());
+  if(!FrameParseScope::consumeFrame()) {
+    debug("ID3v2: Maximum aggregate frame count exceeded");
+    return nullptr;
+  }
+
   ByteVector data = origData;
   auto [header, ok] = prepareFrameHeader(data, tagHeader);
   if(!ok) {
@@ -656,14 +663,18 @@ Frame *FrameFactory::createFrameForProperty(const String &key, const StringList 
   // -LYRICS: depending on the number of values, use USLT or TXXX (with description=LYRICS)
   if((key == "LYRICS" || key.startsWith(Frame::lyricsPrefix)) && values.size() == 1){
     auto frame = new UnsynchronizedLyricsFrame(String::UTF8);
-    frame->setDescription(key == "LYRICS" ? key : key.substr(Frame::lyricsPrefix.size()));
+    if(key != "LYRICS") {
+      frame->setDescription(key.substr(Frame::lyricsPrefix.size()));
+    }
     frame->setText(values.front());
     return frame;
   }
   // -URL: depending on the number of values, use WXXX or TXXX (with description=URL)
   if((key == "URL" || key.startsWith(Frame::urlPrefix)) && values.size() == 1){
     auto frame = new UserUrlLinkFrame(String::UTF8);
-    frame->setDescription(key == "URL" ? key : key.substr(Frame::urlPrefix.size()));
+    if(key != "URL") {
+      frame->setDescription(key.substr(Frame::urlPrefix.size()));
+    }
     frame->setUrl(values.front());
     return frame;
   }
