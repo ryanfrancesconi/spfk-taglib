@@ -99,6 +99,23 @@ struct MP4KeyedTagTests {
         #expect(try values(in: url)["creationdate"] == nil)
     }
 
+    /// A field with no keyed form refuses the whole save, and keeps refusing it.
+    @Test(arguments: [
+        ("stik", Value.byte(1)),
+        ("----:com.example:NAME", .text("other mean")),
+        ("----:com.apple.iTunes:BINARY", .binary),
+        ("----:com.apple.iTunes:" + String(repeating: "N", count: 300), .text("too long to read back")),
+        ("trkn", .text("not a number pair")),
+    ])
+    func unstorableFieldFailsTheSave(name: String, value: Value) throws {
+        let url = try copy()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let before = try Data(contentsOf: url)
+
+        #expect(edit(url, [("©nam", .text("Edited")), (name, value)], saves: 2) == [false, false])
+        #expect(try Data(contentsOf: url) == before)
+    }
+
     // MARK: - File
 
     private func copy(_ change: (inout KeyedFile) -> Void = { _ in }) throws -> URL {
