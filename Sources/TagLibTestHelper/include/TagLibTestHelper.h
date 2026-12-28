@@ -261,6 +261,44 @@ long long deferredStreamCommitBytes(const char *path, long long insertAt, unsign
 /// Whether a commit over a read-only stream with recorded changes is refused.
 bool deferredStreamRefusesReadOnlyCommit(const char *path);
 
+// MARK: - MP4 items
+
+typedef enum {
+    MP4ItemEditRemove,
+    /// `text` as a string list of one value.
+    MP4ItemEditText,
+    /// `first`.
+    MP4ItemEditInt,
+    /// `first` and `second`.
+    MP4ItemEditIntPair,
+    /// `first` as a byte.
+    MP4ItemEditByte,
+    /// `size` bytes of `data` as one image, `first` its `MP4::CoverArt::Format`.
+    MP4ItemEditCover,
+    /// `size` bytes of `data` as untyped binary.
+    MP4ItemEditBinary,
+} MP4ItemEditKind;
+
+/// One change to an MP4 tag. `name` is the item's name as UTF-8 (`©nam`).
+typedef struct {
+    const char *name;
+    MP4ItemEditKind kind;
+    const char *text;
+    int first;
+    int second;
+    const void *data;
+    unsigned int size;
+} MP4ItemEdit;
+
+/// Applies the `count` `edits` to one open file, then saves it `saveCount` times, reporting each
+/// result in `saved`. Returns false if the file can't be opened.
+bool mp4EditItems(const char *path, const MP4ItemEdit *edits, int count, int saveCount, bool *saved);
+
+/// Describes the item `name` in `out` by its type and value: "text 80", "int 120", "pair 3/12",
+/// "bool 1", "uint 5", "byte 4", or "cover 13 287" for an image's format and size, one per image.
+/// Returns false if there is no such item.
+bool mp4ItemDescription(const char *path, const char *name, char *out, int outSize);
+
 // MARK: - File utilities
 
 /// Copies `src` to `dst`. Returns true on success.

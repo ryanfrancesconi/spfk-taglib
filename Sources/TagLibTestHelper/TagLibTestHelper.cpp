@@ -16,7 +16,10 @@
 #include <taglib/matroskaattachments.h>
 #include <taglib/matroskafile.h>
 #include <taglib/mp4chapter.h>
+#include <taglib/mp4coverart.h>
 #include <taglib/mp4file.h>
+#include <taglib/mp4item.h>
+#include <taglib/mp4tag.h>
 #include <taglib/mpegfile.h>
 #include <taglib/tableofcontentsframe.h>
 #include <taglib/tbytevectorstream.h>
@@ -1129,6 +1132,98 @@ bool fileRefSetTitle(const char *path, const char *title)
 
     ref.tag()->setTitle(String(title, String::UTF8));
     return ref.save();
+}
+
+// MARK: - MP4 items
+
+bool mp4EditItems(const char *path, const MP4ItemEdit *edits, int count, int saveCount, bool *saved)
+{
+    MP4::File file(path);
+    if(!file.isOpen() || !file.isValid())
+        return false;
+
+    for(int i = 0; i < count; ++i) {
+        const MP4ItemEdit &edit = edits[i];
+        const String name(edit.name, String::UTF8);
+        const ByteVector data(static_cast<const char *>(edit.data), edit.size);
+
+        switch(edit.kind) {
+        case MP4ItemEditRemove:
+            file.tag()->removeItem(name);
+            break;
+        case MP4ItemEditText:
+            file.tag()->setItem(name, StringList(String(edit.text, String::UTF8)));
+            break;
+        case MP4ItemEditInt:
+            file.tag()->setItem(name, MP4::Item(edit.first));
+            break;
+        case MP4ItemEditIntPair:
+            file.tag()->setItem(name, MP4::Item(edit.first, edit.second));
+            break;
+        case MP4ItemEditByte:
+            file.tag()->setItem(name, MP4::Item(static_cast<unsigned char>(edit.first)));
+            break;
+        case MP4ItemEditCover: {
+            MP4::CoverArtList covers;
+            covers.append(MP4::CoverArt(static_cast<MP4::CoverArt::Format>(edit.first), data));
+            file.tag()->setItem(name, covers);
+            break;
+        }
+        case MP4ItemEditBinary: {
+            ByteVectorList values;
+            values.append(data);
+            file.tag()->setItem(name, values);
+            break;
+        }
+        }
+    }
+
+    for(int i = 0; i < saveCount; ++i)
+        saved[i] = file.save();
+    return true;
+}
+
+bool mp4ItemDescription(const char *path, const char *name, char *out, int outSize)
+{
+    MP4::File file(path);
+    const String itemName(name, String::UTF8);
+    if(!file.isOpen() || !file.isValid() || !file.tag()->contains(itemName))
+        return false;
+
+    const MP4::Item item = file.tag()->item(itemName);
+    String result = "other";
+    switch(item.type()) {
+    case MP4::Item::Type::StringList:
+        result = "text " + item.toStringList().toString("|");
+        break;
+    case MP4::Item::Type::Int:
+        result = "int " + String::number(item.toInt());
+        break;
+    case MP4::Item::Type::UInt:
+        result = "uint " + String::number(static_cast<int>(item.toUInt()));
+        break;
+    case MP4::Item::Type::Byte:
+        result = "byte " + String::number(item.toByte());
+        break;
+    case MP4::Item::Type::Bool:
+        result = "bool " + String::number(item.toBool());
+        break;
+    case MP4::Item::Type::IntPair:
+        result = "pair " + String::number(item.toIntPair().first) + "/" +
+                 String::number(item.toIntPair().second);
+        break;
+    case MP4::Item::Type::CoverArtList:
+        result = "cover";
+        for(const auto &cover : item.toCoverArtList())
+            result += " " + String::number(cover.format()) + " " +
+                      String::number(static_cast<int>(cover.data().size()));
+        break;
+    default:
+        break;
+    }
+    std::strncpy(out, result.toCString(true), outSize - 1);
+    out[outSize - 1] = '\0';
+    return true;
 }
 
 }  // extern "C"
