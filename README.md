@@ -29,8 +29,8 @@ list when a sync brings it in from upstream, and stays if upstream declines it.
 
 | Change | Commits (original; latest re-apply) | Files | Upstream |
 | --- | --- | --- | --- |
-| Store artwork, ratings, property fields and freeform fields in QuickTime keyed MP4 metadata; read `date` as the year | 59f1fa9 | `mp4/mp4tag.cpp`, `mp4/mp4tag.h` | Not yet offered |
-| Fail the save when a keyed MP4 can't store an edited field | b77e96c | `mp4/mp4tag.cpp`, `mp4/mp4tag.h` | Not yet offered |
+| Store artwork, ratings, property fields and freeform fields in QuickTime keyed MP4 metadata; read `date` as the year | 59f1fa9 | `mp4/mp4tag.cpp`, `mp4/mp4tag.h` | Offered: [#1539](https://github.com/taglib/taglib/pull/1539) |
+| Fail the save when a keyed MP4 can't store an edited field | b77e96c | `mp4/mp4tag.cpp`, `mp4/mp4tag.h` | Offered: [#1540](https://github.com/taglib/taglib/pull/1540) |
 
 ## License
 
