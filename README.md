@@ -27,10 +27,10 @@ upstream release, also bump `SPFK_TAGLIB_UPSTREAM_VERSION` and the version line 
 its own set of commits here and is offered to taglib/taglib as its own pull request. It leaves this
 list when a sync brings it in from upstream, and stays if upstream declines it.
 
-None at present: `Sources/taglib/` is a plain mirror of upstream.
-
 | Change | Commits (original; latest re-apply) | Files | Upstream |
 | --- | --- | --- | --- |
+| Store artwork, ratings, property fields and freeform fields in QuickTime keyed MP4 metadata; read `date` as the year | 59f1fa9 | `mp4/mp4tag.cpp`, `mp4/mp4tag.h` | Not yet offered |
+| Fail the save when a keyed MP4 can't store an edited field | b77e96c | `mp4/mp4tag.cpp`, `mp4/mp4tag.h` | Not yet offered |
 
 ## License
 
