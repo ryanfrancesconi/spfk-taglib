@@ -75,6 +75,12 @@ public:
   HeaderExtensionObject *headerExtensionObject { nullptr };
   MetadataObject *metadataObject { nullptr };
   MetadataLibraryObject *metadataLibraryObject { nullptr };
+
+  // Attributes which are added to the tag after those of the extended content
+  // description object, because save() writes the first value of an attribute
+  // there and the other values to the header extension object.
+  List<std::pair<String, Attribute>> metadataAttributes;
+  List<std::pair<String, Attribute>> metadataLibraryAttributes;
 };
 
 namespace
@@ -244,7 +250,9 @@ void ASF::File::FilePrivate::FilePropertiesObject::parse(ASF::File *file, long l
   const double milliseconds =
     static_cast<double>(duration) / 10000.0 - static_cast<double>(preroll) + 0.5;
 
-  if(milliseconds > static_cast<double>(std::numeric_limits<int>::min()) &&
+  // A preroll larger than the duration would otherwise report a negative
+  // length; report an unknown length instead.
+  if(milliseconds >= 0.0 &&
      milliseconds < static_cast<double>(std::numeric_limits<int>::max()))
     file->d->properties->setLengthInMilliseconds(static_cast<int>(milliseconds));
 }
@@ -392,7 +400,7 @@ void ASF::File::FilePrivate::MetadataObject::parse(ASF::File *file, long long si
 
     ASF::Attribute attribute;
     if(String name = attribute.parse(*file, 1); !name.isEmpty()) {
-      file->d->tag->addAttribute(name, attribute);
+      file->d->metadataAttributes.append({name, attribute});
     }
 
     if(file->tell() > end) {
@@ -432,7 +440,7 @@ void ASF::File::FilePrivate::MetadataLibraryObject::parse(ASF::File *file, long 
 
     ASF::Attribute attribute;
     if(String name = attribute.parse(*file, 2); !name.isEmpty()) {
-      file->d->tag->addAttribute(name, attribute);
+      file->d->metadataLibraryAttributes.append({name, attribute});
     }
 
     if(file->tell() > end) {
@@ -808,6 +816,13 @@ void ASF::File::read()
     }
     obj->parse(this, size);
     d->objects.append(obj);
+  }
+
+  for(const auto &attributes : {&d->metadataAttributes, &d->metadataLibraryAttributes}) {
+    for(const auto &[name, attribute] : std::as_const(*attributes)) {
+      d->tag->addAttribute(name, attribute);
+    }
+    attributes->clear();
   }
 
   if(!filePropertiesObject || !streamPropertiesObject) {

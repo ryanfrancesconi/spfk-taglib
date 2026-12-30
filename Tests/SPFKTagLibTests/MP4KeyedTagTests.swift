@@ -99,15 +99,28 @@ struct MP4KeyedTagTests {
         #expect(try values(in: url)["creationdate"] == nil)
     }
 
-    /// A field with no keyed form refuses the whole save, and keeps refusing it.
+    /// A field with no keyed form is skipped, and the edits beside it are saved.
     @Test(arguments: [
         ("stik", Value.byte(1)),
         ("----:com.example:NAME", .text("other mean")),
-        ("----:com.apple.iTunes:BINARY", .binary),
         ("----:com.apple.iTunes:" + String(repeating: "N", count: 300), .text("too long to read back")),
+    ])
+    func unsupportedFieldIsSkipped(name: String, value: Value) throws {
+        let url = try copy()
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(edit(url, [("©nam", .text("Edited")), (name, value)]) == [true])
+        #expect(item("©nam", in: url) == "text Edited")
+        #expect(item(name, in: url) == nil)
+        #expect(try values(in: url)["session_id"] == "case-17")
+    }
+
+    /// A value its field's keyed form can't hold fails the save with nothing written.
+    @Test(arguments: [
+        ("----:com.apple.iTunes:BINARY", Value.binary),
         ("trkn", .text("not a number pair")),
     ])
-    func unstorableFieldFailsTheSave(name: String, value: Value) throws {
+    func unstorableValueFailsTheSave(name: String, value: Value) throws {
         let url = try copy()
         defer { try? FileManager.default.removeItem(at: url) }
         let before = try Data(contentsOf: url)
