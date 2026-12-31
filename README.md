@@ -27,10 +27,9 @@ upstream release, also bump `SPFK_TAGLIB_UPSTREAM_VERSION` and the version line 
 its own set of commits here and is offered to taglib/taglib as its own pull request. It leaves this
 list when a sync brings it in from upstream, and stays if upstream declines it.
 
-None at present: `Sources/taglib/` is a plain mirror of upstream.
-
 | Change | Commits (original; latest re-apply) | Files | Upstream |
 | --- | --- | --- | --- |
+| Name custom fields in QuickTime keyed MP4 metadata as FFmpeg does, and read every text key it can name | The commit adding this row | `mp4/mp4tag.cpp` | Not yet offered; follows [#1539](https://github.com/taglib/taglib/pull/1539) |
 
 ## License
 

@@ -38,9 +38,9 @@ struct MP4KeyedTagTests {
         Field("tmpo", .int(120), "int 120", key: "bpm"),
         Field("trkn", .pair(3, 12), "pair 3/12", key: "track"),
         Field("aART", .text("Réunion"), "text Réunion", key: "album_artist"),
-        Field("----:com.apple.iTunes:INITIALKEY", .text("Am"), "text Am", key: "com.apple.iTunes:INITIALKEY"),
+        Field("----:com.apple.iTunes:INITIALKEY", .text("Am"), "text Am", key: "INITIALKEY"),
         Field("----:com.apple.iTunes:MusicBrainz Release Group Id", .text("id"), "text id",
-              key: "com.apple.iTunes:MusicBrainz Release Group Id"),
+              key: "MusicBrainz Release Group Id"),
         Field("covr", .cover(format: jpeg), "cover 13 300", key: "com.apple.quicktime.artwork"),
         Field("covr", .cover(format: png), "cover 14 300", key: "com.apple.quicktime.artwork"),
     ]
@@ -66,9 +66,79 @@ struct MP4KeyedTagTests {
         defer { try? FileManager.default.removeItem(at: url) }
 
         #expect(item("rate", in: url) == nil)
-        #expect(edit(url, [("rate", .text("80"))]) == [true])
+        #expect(item("----:com.apple.iTunes:RATING", in: url) == nil)
+        #expect(edit(url, [("rate", .text("80")), ("----:com.apple.iTunes:RATING", .text("80"))]) == [true])
         #expect(item("rate", in: url) == "text 80")
         #expect(try values(in: url)["rating"] == "4")
+        #expect(try !keys(in: url).contains("RATING"))
+    }
+
+    /// A key read under the item its property has, whatever its own spelling, and edited in place.
+    @Test(arguments: [
+        ("replaygain_track_gain", "-6.00 dB", "----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN", "text -6.00 dB",
+         Value.text("-12.00 dB"), "-12.00 dB"),
+        ("MUSICBRAINZ_TRACKID", "id", "----:com.apple.iTunes:MusicBrainz Track Id", "text id", .text("new"), "new"),
+        ("TRACKNUMBER", "3/12", "trkn", "pair 3/12", .pair(4, 12), "4/12"),
+        ("ALBUM", "Name", "©alb", "text Name", .text("New"), "New"),
+    ])
+    func spellingOfAKeyIsKept(key: String, stored: String, name: String, readBack: String, edited: Value, result: String) throws {
+        let url = try copy { $0.renameKey("album", to: key); $0.replaceText("Support calls", with: stored) }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let keysBefore = try keys(in: url)
+
+        #expect(item(name, in: url) == readBack)
+        #expect(edit(url, [(name, edited)]) == [true])
+        #expect(try values(in: url)[key] == result)
+        #expect(try keys(in: url) == keysBefore)
+
+        #expect(edit(url, [(name, .removed)]) == [true])
+        #expect(item(name, in: url) == nil)
+        #expect(try values(in: url)[key] == nil)
+    }
+
+    @Test func privateKeyIsReadAndKeepsItsSpelling() throws {
+        let url = try copy()
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(item("----:com.apple.iTunes:SESSION_ID", in: url) == "text case-17")
+        #expect(edit(url, [("©nam", .text("Edited"))]) == [true])
+        #expect(try values(in: url)["session_id"] == "case-17")
+    }
+
+    /// Names a property can't reach stay unread, and their keys survive a save.
+    @Test(arguments: ["_private", "Größe"])
+    func unreachableKeySurvivesASave(key: String) throws {
+        let url = try copy { $0.renameKey("session_id", to: key) }
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(item("----:com.apple.iTunes:" + key.uppercased(), in: url) == nil)
+        #expect(edit(url, [("©nam", .text("Edited")), ("----:com.apple.iTunes:" + key, .text("skipped"))]) == [true])
+        #expect(item("©nam", in: url) == "text Edited")
+        #expect(try values(in: url)[key] == "case-17")
+    }
+
+    /// The second save is given the same tag, whose items must agree with what the first one wrote.
+    @Test func customNameInAnotherCaseUpdatesTheKey() throws {
+        let url = try copy()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let keysBefore = try keys(in: url)
+
+        #expect(edit(url, [("----:com.apple.iTunes:Session_Id", .text("case-18"))], saves: 2) == [true, true])
+        #expect(try keys(in: url) == keysBefore)
+        #expect(try values(in: url)["session_id"] == "case-18")
+    }
+
+    /// Setting the value that is already there isn't an edit, so the other key is left alone.
+    @Test func unchangedValueIsNotCopiedToASecondKey() throws {
+        let url = try copy { $0.renameKey("album", to: "mood"); $0.renameKey("session_id", to: "MOOD") }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let before = try values(in: url)
+        let shown = try #require(item("----:com.apple.iTunes:MOOD", in: url)).dropFirst("text ".count)
+
+        #expect(edit(url, [("©nam", .text("Edited")), ("----:com.apple.iTunes:MOOD", .text(String(shown)))]) == [true])
+        #expect(item("©nam", in: url) == "text Edited")
+        #expect(try values(in: url)["mood"] == before["mood"])
+        #expect(try values(in: url)["MOOD"] == before["MOOD"])
     }
 
     @Test func yearUnderDateIsEditedInPlace() throws {
@@ -103,6 +173,8 @@ struct MP4KeyedTagTests {
     @Test(arguments: [
         ("stik", Value.byte(1)),
         ("----:com.example:NAME", .text("other mean")),
+        ("----:com.apple.iTunes:RATING", .text("80")),
+        ("----:com.apple.iTunes:Title", .text("read back as the title")),
         ("----:com.apple.iTunes:" + String(repeating: "N", count: 300), .text("too long to read back")),
     ])
     func unsupportedFieldIsSkipped(name: String, value: Value) throws {
